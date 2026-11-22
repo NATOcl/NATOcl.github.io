@@ -25,9 +25,9 @@ export function agregarProducto(producto) {
 
   const carrito = leerCarrito();
   const existente = carrito.find((i) => i.codigo === producto.codigo);
-
+  const tope = Math.min(CANTIDAD_MAX, producto.stock ?? CANTIDAD_MAX);
   if (existente) {
-    existente.cantidad = Math.min(existente.cantidad + 1, CANTIDAD_MAX);
+    existente.cantidad = Math.min(existente.cantidad + 1, tope);
   } else {
     carrito.push({
       codigo: producto.codigo,

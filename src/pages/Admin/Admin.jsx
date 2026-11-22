@@ -1,17 +1,36 @@
 import { Link } from 'react-router-dom';
 import React, { useState } from 'react';
+import { useInventario } from '../../hooks/useInventario';
+import {
+  TIPOS,
+  NOMBRE_TIPO,
+  STOCK_CRITICO,
+  esStockCritico,
+  resumenInventario,
+  guardarProducto,
+  eliminarProducto,
+  agregarCategoria,
+  renombrarCategoria,
+  restablecerInventario,
+} from '../../utils/inventarioStore';
 import './Admin.css';
+
+const FORM_PRODUCTO_VACIO = {
+  codigo: '',
+  nombre: '',
+  tipo: 'servicios',
+  categoria: 'Consultas',
+  especie: 'Perro / Gato',
+  detalle: '',
+  precio: '',
+  stock: '',
+};
 
 export default function Admin() {
   const [activeTab, setActiveTab] = useState('dashboard');
 
- /* estados para almacenar los datos de productos, órdenes, usuarios y categorías uwu */
-  const [productos, setProductos] = useState([
-    { codigo: 'SV001', nombre: 'Consulta General', categoria: 'Consultas', precio: 15000, stock: 15 },
-    { codigo: 'VA001', nombre: 'Vacuna antirrábica', categoria: 'Vacunación', precio: 12000, stock: 3 }, 
-    { codigo: 'ME001', nombre: 'Metrobay 250mg', categoria: 'Antibióticos', precio: 2200, stock: 2 }, 
-    { codigo: 'MA002', nombre: 'Bravecto', categoria: 'Antiparasitarios', precio: 12000, stock: 20 },
-  ]);
+ // Inventario compartido con la tienda (se guarda en localStorage)
+  const { productos, categorias } = useInventario();
 
   const [ordenes, setOrdenes] = useState([
     { id: 1, nro: '#20261001', cliente: 'Juan Pérez', correo: 'juan.perez@example.com', total: 50000, fecha: '2026-09-01', estado: 'Pendiente',detalle: [{ nombre: 'Consulta General', cant: 1, subtotal: 15000 },{ nombre: 'Vacuna antirrábica', cant: 1, subtotal: 12000 },{ nombre: 'Metrobay 250mg', cant: 10, subtotal: 22000 }]},
@@ -25,29 +44,16 @@ export default function Admin() {
     { id: 3, nombre: 'Carlos García', email: 'carlos.garcia@example.com', rol: 'Cliente', compras: ['#20261003'] },
   ]);
 
-  const [categorias, setCategorias] = useState([
-    'Consultas',
-    'Vacunación',
-    'Cirugía',
-    'Desparasitación',
-    'Exámenes',
-    'Otros',
-  ]);
-
   /* estados de control */
   const [verBoleta, setVerBoleta] = useState(null);
   const [mostrarFormProducto, setMostrarFormProducto] = useState(false);
   const [productoEditar, setProductoEditar] = useState(null);
-  const [formProducto, setFormProducto] = useState({
-    codigo: '',
-    nombre: '',
-    categoria: 'Consultas',
-    precio: 0,
-    stock: 0,
-  });
+  const [formProducto, setFormProducto] = useState(FORM_PRODUCTO_VACIO);
 
   const [nuevaCategoria, setNuevaCategoria] = useState('');
-  const [editandoCatIdx, setEditandoCatIdx] = useState(null);
+  const [tipoCategoria, setTipoCategoria] = useState('servicios');
+  const [editandoCat, setEditandoCat] = useState(null); // { tipo, nombre }
+
   const [filtroStockCritico, setFiltroStockCritico] = useState(false);
 
   const [mostrarFormUsuario, setMostrarFormUsuario] = useState(false);
@@ -71,31 +77,71 @@ export default function Admin() {
   /* funciones productos*/
   const handleGuardarProducto = (e) => {
     e.preventDefault();
-    if (productoEditar) {
-      setProductos(productos.map((p) => p.codigo === productoEditar.codigo ? { ...formProducto } : p));
-    } else {
-      setProductos([...productos, { ...formProducto }]);
+    const codigo = formProducto.codigo.trim().toUpperCase();
+    const precio = Number(formProducto.precio);
+    const stock = Number(formProducto.stock);
+
+    if (!productoEditar && productos.some((p) => p.codigo === codigo)) {
+      window.alert('Ya existe un producto con ese código.');
+      return;
     }
-    setFormProducto({
-      codigo: '',
-      nombre: '',
-      categoria: 'Consultas',
-      precio: 0,
-      stock: 0,
-    });
+    if (!Number.isInteger(precio) || precio <= 0) {
+      window.alert('El precio debe ser un número entero mayor a 0.');
+      return;
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      window.alert('El stock debe ser un número entero igual o mayor a 0.');
+      return;
+    }
+
+    const base = {
+      codigo,
+      nombre: formProducto.nombre.trim(),
+      tipo: formProducto.tipo,
+      categoria: formProducto.categoria,
+      especie: formProducto.especie.trim(),
+      precio,
+      stock,
+    };
+    const detalle = formProducto.detalle.trim();
+    guardarProducto(
+      formProducto.tipo === 'servicios'
+        ? { ...base, duracion: detalle }
+        : { ...base, presentacion: detalle }
+    );
+
+    setFormProducto(FORM_PRODUCTO_VACIO);
     setMostrarFormProducto(false);
     setProductoEditar(null);
   };
-
   const handleEditar = (producto) => {
-    setFormProducto({ ...producto });
+    const { duracion, presentacion, ...resto } = producto;
+    setFormProducto({
+      ...FORM_PRODUCTO_VACIO,
+      ...resto,
+      detalle: duracion || presentacion || '',
+    });
     setProductoEditar(producto);
     setMostrarFormProducto(true);
   };
 
+  const handleCambiarTipo = (tipo) => {
+    setFormProducto({
+      ...formProducto,
+      tipo,
+      categoria: categorias[tipo][0] ?? '',
+    });
+  };
+
   const handleEliminarProducto = (codigo) => {
     if (window.confirm('¿Estás seguro de que deseas eliminar este producto?')) {
-      setProductos(productos.filter((p) => p.codigo !== codigo));
+      eliminarProducto(codigo);
+    }
+  };
+
+  const handleRestablecer = () => {
+    if (window.confirm('Se perderán los cambios del inventario y volverá el catálogo inicial. ¿Continuar?')) {
+      restablecerInventario();
     }
   };
 
@@ -104,20 +150,20 @@ export default function Admin() {
     if (e) e.preventDefault();
     if (nuevaCategoria.trim() === '') return;
 
-    if (editandoCatIdx !== null) {
-      const copiaCat = [...categorias];
-      copiaCat[editandoCatIdx] = nuevaCategoria.trim();
-      setCategorias(copiaCat);
-      setEditandoCatIdx(null);
-    } else {
-      if (!categorias.includes(nuevaCategoria.trim())) {
-        setCategorias([...categorias, nuevaCategoria.trim()]);
-      }
+    const ok = editandoCat
+      ? renombrarCategoria(editandoCat.tipo, editandoCat.nombre, nuevaCategoria)
+      : agregarCategoria(tipoCategoria, nuevaCategoria);
+
+    if (!ok) {
+      window.alert('Esa categoría ya existe o el nombre no es válido.');
+      return;
     }
+    setEditandoCat(null);
     setNuevaCategoria('');
   };
 
-  const productosMostrar = filtroStockCritico ? productos.filter((p) => p.stock <= 5) : productos;
+  const productosMostrar = filtroStockCritico ? productos.filter(esStockCritico) : productos;
+  const resumen = resumenInventario(productos);
 
   return (
     <div className="d-flex min-vh-100 admin-wrapper">
@@ -248,8 +294,11 @@ export default function Admin() {
               <div className="col-md-4">
                 <div className="admin-metric-card bg-productos">
                   <div className="fs-5">Productos</div>
-                  <div className="display-6 fw-bold">400</div>
-                  <div className="mt-2 small">Inventario actual: <strong>500</strong></div>
+                  <div className="display-6 fw-bold">{resumen.totalProductos}</div>
+                  <div className="mt-2 small">
+                    Unidades en inventario: <strong>{resumen.unidades}</strong>
+                    {' · '}Stock crítico: <strong>{resumen.criticos}</strong>
+                  </div>
                 </div>
               </div>
 
@@ -372,13 +421,18 @@ export default function Admin() {
                   className={`btn ${filtroStockCritico ? 'btn-danger' : 'btn-outline-danger'}`}
                   onClick={() => setFiltroStockCritico(!filtroStockCritico)}
                 >
-                 {filtroStockCritico ? 'Ver Todos' : 'Stock Crítico (≤ 5)'}
+                 {filtroStockCritico ? 'Ver Todos' : `Stock Crítico (≤ ${STOCK_CRITICO})`}
+                </button>
+                <button 
+                  className="btn btn-outline-secondary"
+                  onClick={handleRestablecer}>
+                  Restablecer catálogo
                 </button>
                 <button 
                   className="btn btn-teal"
                   onClick={() => {
                     setProductoEditar(null);
-                    setFormProducto({ codigo: '', nombre: '', categoria: 'Consultas', precio: 0, stock: 0 });
+                    setFormProducto({ ...FORM_PRODUCTO_VACIO, categoria: categorias.servicios[0] ?? '' });
                     setMostrarFormProducto(true);
                   }}
                 >
@@ -390,7 +444,7 @@ export default function Admin() {
             {mostrarFormProducto && (
               <div className="card p-4 shadow-sm border-0 mb-4 bg-white">
                 <h5 className="fw-bold mb-3">{productoEditar ? 'Editar Producto' : 'Crear Producto'}</h5>
-                <form onSubmit={handleGuardarProducto}>
+                 <form onSubmit={handleGuardarProducto}>
                   <div className="row g-3">
                     <div className="col-md-2">
                       <label className="form-label small fw-bold">Código</label>
@@ -414,14 +468,50 @@ export default function Admin() {
                       />
                     </div>
                     <div className="col-md-3">
+                      <label className="form-label small fw-bold">Tipo</label>
+                      <select 
+                        className="form-select"
+                        value={formProducto.tipo}
+                        onChange={(e) => handleCambiarTipo(e.target.value)}
+                      >
+                        {TIPOS.map((t) => <option key={t} value={t}>{NOMBRE_TIPO[t]}</option>)}
+                      </select>
+                    </div>
+                    <div className="col-md-3">
                       <label className="form-label small fw-bold">Categoría</label>
                       <select 
                         className="form-select"
                         value={formProducto.categoria}
                         onChange={(e) => setFormProducto({...formProducto, categoria: e.target.value})}
                       >
-                        {categorias.map(c => <option key={c} value={c}>{c}</option>)}
+                        {categorias[formProducto.tipo].map(c => <option key={c} value={c}>{c}</option>)}
                       </select>
+                    </div>
+                  </div>
+                  <div className="row g-3 mt-0">
+                    <div className="col-md-4">
+                      <label className="form-label small fw-bold">Especie</label>
+                      <input 
+                        type="text" 
+                        className="form-control" 
+                        required 
+                        placeholder="Perro / Gato"
+                        value={formProducto.especie}
+                        onChange={(e) => setFormProducto({...formProducto, especie: e.target.value})}
+                      />
+                    </div>
+                    <div className="col-md-4">
+                      <label className="form-label small fw-bold">
+                        {formProducto.tipo === 'servicios' ? 'Duración' : 'Presentación'}
+                      </label>
+                      <input 
+                        type="text" 
+                        className="form-control" 
+                        required 
+                        placeholder={formProducto.tipo === 'servicios' ? '30 Min' : 'Blíster 10 comp.'}
+                        value={formProducto.detalle}
+                        onChange={(e) => setFormProducto({...formProducto, detalle: e.target.value})}
+                      />
                     </div>
                     <div className="col-md-2">
                       <label className="form-label small fw-bold">Precio ($)</label>
@@ -429,16 +519,20 @@ export default function Admin() {
                         type="number" 
                         className="form-control" 
                         required 
+                        min="1"
+                        step="1"
                         value={formProducto.precio}
                         onChange={(e) => setFormProducto({...formProducto, precio: e.target.value})}
                       />
                     </div>
-                    <div className="col-md-1">
+                    <div className="col-md-2">
                       <label className="form-label small fw-bold">Stock</label>
                       <input 
                         type="number" 
                         className="form-control" 
                         required 
+                        min="0"
+                        step="1"
                         value={formProducto.stock}
                         onChange={(e) => setFormProducto({...formProducto, stock: e.target.value})}
                       />
@@ -458,6 +552,7 @@ export default function Admin() {
                   <tr>
                     <th>Código</th>
                     <th>Nombre</th>
+                    <th>Tipo</th>
                     <th>Categoría</th>
                     <th>Precio</th>
                     <th>Stock</th>
@@ -469,11 +564,12 @@ export default function Admin() {
                     <tr key={p.codigo}>
                       <td data-label="Código" className="fw-bold">{p.codigo}</td>
                       <td data-label="Nombre">{p.nombre}</td>
+                      <td data-label="Tipo">{NOMBRE_TIPO[p.tipo]}</td>
                       <td data-label="Categoría"><span className="admin-badge-ok">{p.categoria}</span></td>
                       <td data-label="Precio" className="fw-bold">${p.precio.toLocaleString('es-CL')}</td>
                       <td data-label="Stock">
-                        <span className={p.stock <= 5 ? 'admin-badge-critico' : 'admin-badge-ok'}>
-                          {p.stock} {p.stock <= 5 ? 'CRÍTICO' : 'DISPONIBLE'}
+                        <span className={esStockCritico(p) ? 'admin-badge-critico' : 'admin-badge-ok'}>
+                          {p.stock} {p.stock <= 0 ? 'SIN STOCK' : esStockCritico(p) ? 'CRÍTICO' : 'DISPONIBLE'}
                         </span>
                       </td>
                       <td data-label="Acciones" className="text-center">
@@ -492,13 +588,20 @@ export default function Admin() {
         {activeTab === 'categorias' && (
           <div>
             <h3 className="admin-title mb-1">Gestión de Categorías</h3>
-            <p className="text-muted small mb-4">Administrar y añadir categorías del catálogo</p>
-
-            <div className="row g-4">
+              <p className="text-muted small mb-4">Administrar y añadir categorías del catálogo</p>
+             <div className="row g-4">
               <div className="col-md-4">
                 <div className="card p-4 border-0 shadow-sm bg-white">
-                  <h5 className="fw-bold mb-3">{editandoCatIdx !== null ? 'Editar Categoría' : 'Nueva Categoría'}</h5>
+                  <h5 className="fw-bold mb-3">{editandoCat ? 'Editar Categoría' : 'Nueva Categoría'}</h5>
                   <form onSubmit={handleAgregarCategoria}>
+                    <select 
+                      className="form-select mb-3"
+                      value={editandoCat ? editandoCat.tipo : tipoCategoria}
+                      disabled={!!editandoCat}
+                      onChange={(e) => setTipoCategoria(e.target.value)}
+                    >
+                      {TIPOS.map((t) => <option key={t} value={t}>{NOMBRE_TIPO[t]}</option>)}
+                    </select>
                     <input 
                       type="text" 
                       className="form-control mb-3" 
@@ -508,29 +611,40 @@ export default function Admin() {
                       required 
                     />
                     <button type="submit" className="btn btn-teal w-100">
-                      {editandoCatIdx !== null ? 'Guardar Cambios' : '+ Agregar Categoría'}
+                      {editandoCat ? 'Guardar Cambios' : '+ Agregar Categoría'}
                     </button>
+                    {editandoCat && (
+                      <button 
+                        type="button" 
+                        className="btn btn-secondary w-100 mt-2"
+                        onClick={() => { setEditandoCat(null); setNuevaCategoria(''); }}
+                      >
+                        Cancelar
+                      </button>
+                    )}
                   </form>
                 </div>
               </div>
 
               <div className="col-md-8">
-                <div className="card p-3 border-0 shadow-sm bg-white">
-                  <h5 className="fw-bold mb-3">Categorías Existentes</h5>
-                  <ul className="list-group list-group-flush">
-                    {categorias.map((cat, idx) => (
-                      <li key={cat} className="list-group-item d-flex justify-content-between align-items-center py-2">
-                        <span>{cat}</span>
-                        <button 
-                          className="btn btn-sm btn-outline-secondary"
-                          onClick={() => { setEditandoCatIdx(idx); setNuevaCategoria(cat); }}
-                        >
-                          Editar
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                {TIPOS.map((tipo) => (
+                  <div key={tipo} className="card p-3 border-0 shadow-sm bg-white mb-3">
+                    <h5 className="fw-bold mb-3">Categorías: {NOMBRE_TIPO[tipo]}</h5>
+                    <ul className="list-group list-group-flush">
+                      {categorias[tipo].map((cat) => (
+                        <li key={cat} className="list-group-item d-flex justify-content-between align-items-center py-2">
+                          <span>{cat}</span>
+                          <button 
+                            className="btn btn-sm btn-outline-secondary"
+                            onClick={() => { setEditandoCat({ tipo, nombre: cat }); setNuevaCategoria(cat); }}
+                          >
+                            Editar
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

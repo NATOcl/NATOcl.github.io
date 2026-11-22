@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import {Link} from "react-router-dom";
 import { REGIONES} from "../utils/regiones.js";
 import { FORM_VACIO, validarCompra, hayErrores, limpiarNombre } from "../utils/validacionesCompra.js";
+import { descontarStock } from "../utils/inventarioStore.js";
 
 const MAX_CANTIDAD = 50;
 const CANTIDADES = Array.from({length: MAX_CANTIDAD},(_,i) => i + 1);
@@ -117,6 +118,7 @@ export function Carrito(){
         const nuevosErrores = validarCompra(form);
         setErrores(nuevosErrores);
         if (hayErrores(nuevosErrores)) return;
+        descontarStock(items);
 
         setOrden({
             ...generarOrden(),

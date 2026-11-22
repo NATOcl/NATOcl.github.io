@@ -105,11 +105,12 @@ export function Productos() {
                       </td>
                       <td className="text-center productos-c-accion">
                         <button
-                          type="button"
+                        type="button"
                           onClick={() => agregar(p)}
+                          disabled={p.stock <= 0}
                           className={`productos-btn-agregar ${agregado === p.codigo ? 'is-agregado' : ''}`}
                         >
-                          {agregado === p.codigo ? 'Agregado ✓' : 'Agregar'}
+                          {p.stock <= 0 ? 'Sin stock' : agregado === p.codigo ? 'Agregado ✓' : 'Agregar'}
                         </button>
                       </td>
                     </tr>

@@ -1,9 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-  fetchProductosMock,
-  CATEGORIAS_SERVICIOS,
-  CATEGORIAS_MEDICAMENTOS,
-} from '../utils/productosMock';
+import { useInventario } from './useInventario';
 import { agregarProducto } from '../utils/carritoMock';
 
 const normalizarTexto = (texto = '') => {
@@ -14,44 +10,33 @@ export function useProductos() {
   const [tab, setTab]             = useState('servicios');
   const [categoria, setCategoria] = useState('Todos');
   const [busqueda, setBusqueda]   = useState('');
-  const [productos, setProductos] = useState([]);
-  const [cargando, setCargando]   = useState(true);
-  const [error, setError]         = useState(null);
   const [agregado, setAgregado]   = useState(null);
 
-  // Cargar productos del mock
-  useEffect(() => {
-    let cancelado = false;
-    setCargando(true);
-    setError(null);
+  const { productos: inventario, categorias: categoriasInventario } = useInventario();
 
-    fetchProductosMock(tab)
-      .then((data) => { if (!cancelado) setProductos(data); })
-      .catch((err) => { if (!cancelado) setError(err.message || 'Error al cargar'); })
-      .finally(() => { if (!cancelado) setCargando(false); });
-
-    return () => { cancelado = true; };
-  }, [tab]);
-
-  // Reset de categoría al cambiar pestaña
   useEffect(() => { setCategoria('Todos'); }, [tab]);
 
   const esServicios = tab === 'servicios';
-  const categorias  = esServicios ? CATEGORIAS_SERVICIOS : CATEGORIAS_MEDICAMENTOS;
+  const categorias  = useMemo(
+    () => ['Todos', ...categoriasInventario[tab]],
+    [categoriasInventario, tab]
+  );
 
   const filtrados = useMemo(() => {
     const q = normalizarTexto(busqueda.trim());
-    
-    return productos.filter((p) => {
+
+    return inventario.filter((p) => {
+      const okTipo = p.tipo === tab;
       const okCat = categoria === 'Todos' || p.categoria === categoria;
       const okBus = q === '' ||
         normalizarTexto(p.nombre).includes(q) ||
         normalizarTexto(p.codigo).includes(q);
-      return okCat && okBus;
+      return okTipo && okCat && okBus;
     });
-  }, [productos, categoria, busqueda]);
+  }, [inventario, tab, categoria, busqueda]);
 
   const agregar = useCallback((producto) => {
+    if (producto.stock <= 0) return;
     agregarProducto(producto);
     setAgregado(producto.codigo);
     setTimeout(
@@ -61,7 +46,7 @@ export function useProductos() {
   }, []);
 
   return {
-    tab, categoria, busqueda, cargando, error, agregado,
+    tab, categoria, busqueda, cargando: false, error: null, agregado,
     esServicios, categorias, filtrados,
     setTab, setCategoria, setBusqueda, agregar,
   };

@@ -24,12 +24,3 @@ export const MEDICAMENTOS_MOCK = [
 
 export const CATEGORIAS_SERVICIOS    = ['Todos', 'Consultas', 'Vacunación', 'Cirugía', 'Desparasitación', 'Exámenes', 'Otros'];
 export const CATEGORIAS_MEDICAMENTOS = ['Todos', 'Antibióticos', 'Antiparasitarios', 'Antiinflamatorios'];
-
-//simulación del llamadoo
-export function fetchProductosMock(tipo) {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(tipo === 'servicios' ? SERVICIOS_MOCK : MEDICAMENTOS_MOCK);
-    }, 150);
-  });
-}
