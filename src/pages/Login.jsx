@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { validarLogin } from '../utils/validacioneslogin'
-import { api } from '../utils/api'
+import { iniciarSesion } from '../utils/api'
 
 export function Login() {
   const navigate = useNavigate()
@@ -39,14 +39,7 @@ export function Login() {
     }
 
     try {
-      const { token, email, rol } = await api('/auth/login', {
-        method: 'POST',
-        auth: false,
-        body: { email: formData.email, password: formData.password },
-      })
-
-      const role = String(rol || '').toLowerCase()
-      localStorage.setItem('petcare_session', JSON.stringify({ token, email, role }))
+      const { role } = await iniciarSesion({ email: formData.email, password: formData.password })
 
       if (role === 'admin') {
         navigate('/admin')
