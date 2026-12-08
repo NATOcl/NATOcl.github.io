@@ -29,8 +29,9 @@ export function Navbar() {
     links.push({ to: "/vendedor", label: "Vendedor" });
   }
   if (sesion?.role === 'cliente') {
-  links.push({ to: "/mis-ordenes", label: "Mis órdenes" });
-}
+    links.push({ to: "/mi-perfil", label: "Mi ficha" });
+    links.push({ to: "/mis-ordenes", label: "Mis órdenes" });
+  }
   if (sesion?.role === 'admin') {
     links.push({ to: "/admin", label: "Admin" });
   }

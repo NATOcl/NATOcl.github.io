@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { validarLogin } from '../utils/validacioneslogin'
 import { iniciarSesion, mensajeError } from '../utils/api'
@@ -12,7 +12,8 @@ export function Login() {
   })
 
   const [errors, setErrors] = useState({})
-  const [authError, setAuthError] = useState('')
+  const [authError, setAuthError] = useState(() => sessionStorage.getItem('petcare_error_sesion') || '')
+  useEffect(() => { sessionStorage.removeItem('petcare_error_sesion') }, [])
 
   const handleChange = (e) => {
     const { id, value } = e.target

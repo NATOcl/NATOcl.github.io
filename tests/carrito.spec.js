@@ -2,7 +2,10 @@ import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await page.evaluate(() => localStorage.removeItem('carrito'));
+  await page.evaluate(() => {
+    localStorage.removeItem('carrito');
+    localStorage.setItem('petcare_session', JSON.stringify({ token: 'acceso-prueba', role: 'cliente' }));
+  });
 });
 
 test('muestra mensaje cuando el carrito está vacío', async ({ page }) => {

@@ -1,16 +1,11 @@
-// UserProfile.jsx — solo template
-import {useUserProfile} from "../hooks/useUserProfile.js";
+import { useParams } from 'react-router-dom'
+import { GestionRegistros } from '../components/GestionRegistros'
+import { leerSesion } from '../utils/api'
 
 export function UserProfile() {
-  const { user, loading, displayName, handleSave, goBack } = useUserProfile();
- 
-  if (loading) return <Spinner />;
- 
-  return (
-    <div className="profile">
-      <button onClick={goBack}>Volver</button>
-      <h2>{displayName}</h2>
-      <SaveButton onClick={handleSave} />
-    </div>
-  );
+  const { userId } = useParams()
+  return <main className="container py-5">
+    <h1>Ficha de cliente</h1>
+    <GestionRegistros key={userId || 'propia'} recurso="clientes" rol={leerSesion().role} perfilId={userId} />
+  </main>
 }

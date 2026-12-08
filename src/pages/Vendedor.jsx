@@ -1,35 +1,18 @@
-import { useEffect, useState } from 'react'
-import { api, mensajeError } from '../utils/api'
+import { useState } from 'react'
+import { leerSesion } from '../utils/api'
+import { GestionRegistros } from '../components/GestionRegistros'
 
 export function Vendedor() {
-  const [ordenes, setOrdenes] = useState([])
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    api('/ordenes')
-      .then((datos) => setOrdenes(datos || []))
-      .catch((err) => setError(mensajeError(err)))
-  }, [])
-
-  return (
-    <div className="container py-5">
-      <h2 className="mb-4">Panel de vendedor</h2>
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      <table className="table">
-        <thead>
-          <tr><th>N°</th><th>Cliente</th><th>Estado</th><th>Total</th></tr>
-        </thead>
-        <tbody>
-          {ordenes.map((o) => (
-            <tr key={o.id}>
-              <td>{o.id}</td>
-              <td>{o.cliente || o.email}</td>
-              <td>{o.estado}</td>
-              <td>${o.total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
+  const [recurso, setRecurso] = useState('ordenes')
+  const { role } = leerSesion()
+  const secciones = { ordenes: 'Órdenes', clientes: 'Clientes', mascotas: 'Mascotas', citas: 'Citas', servicios: 'Servicios', veterinarios: 'Veterinarios' }
+  return <main className="container py-5">
+    <h1>{role === 'admin' ? 'Gestión veterinaria' : 'Panel de vendedor'}</h1>
+    <nav aria-label="Gestión veterinaria" className="d-flex flex-wrap gap-2 my-3">
+      {Object.entries(secciones).map(([clave, titulo]) => <button key={clave} aria-pressed={recurso === clave}
+        className={recurso === clave ? 'btn btn-primary' : 'btn btn-outline-primary'} onClick={() => setRecurso(clave)}>{titulo}</button>)}
+    </nav>
+    <h2>{secciones[recurso]}</h2>
+    <GestionRegistros key={recurso} recurso={recurso} rol={role} />
+  </main>
 }

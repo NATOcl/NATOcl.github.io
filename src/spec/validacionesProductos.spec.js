@@ -4,8 +4,8 @@ import {
   MEDICAMENTOS_MOCK,
   CATEGORIAS_SERVICIOS,
   CATEGORIAS_MEDICAMENTOS,
-  fetchProductosMock,
 } from '../utils/productosMock';
+import { leerProductos, guardarProducto } from '../utils/inventarioStore';
 
 describe('SERVICIOS_MOCK', () => {
   it('es un array no vacío', () => {
@@ -103,25 +103,23 @@ describe('CATEGORIAS_MEDICAMENTOS', () => {
   });
 });
 
-describe('fetchProductosMock', () => {
-  it('devuelve servicios cuando tipo es "servicios"', async () => {
-    const data = await fetchProductosMock('servicios');
-    expect(data).toEqual(SERVICIOS_MOCK);
+describe('inventario utilizado por el catálogo', () => {
+  it.each([['servicios', SERVICIOS_MOCK], ['medicamentos', MEDICAMENTOS_MOCK]])(
+    'carga los códigos del catálogo de %s', (tipo, iniciales) => {
+      const productos = leerProductos().filter(p => p.tipo === tipo);
+      expect(productos.map(p => p.codigo)).toEqual(iniciales.map(p => p.codigo));
+    }
+  );
+  it('incluye existencias para cada producto', () => {
+    expect(leerProductos().every(p => Number.isInteger(p.stock) && p.stock >= 0)).toBe(true);
   });
-
-  it('devuelve medicamentos cuando tipo es "medicamentos"', async () => {
-    const data = await fetchProductosMock('medicamentos');
-    expect(data).toEqual(MEDICAMENTOS_MOCK);
-  });
-
-  it('devuelve un array', async () => {
-    const data = await fetchProductosMock('servicios');
-    expect(Array.isArray(data)).toBe(true);
-  });
-
-  it('es async (devuelve una promesa)', () => {
-    const resultado = fetchProductosMock('servicios');
-    expect(resultado).toBeInstanceOf(Promise);
-    return resultado; // esperamos a que resuelva
+  it('recupera el precio actualizado al volver a leer el inventario', () => {
+    const original = leerProductos()[0];
+    try {
+      guardarProducto({ ...original, precio: original.precio + 100 });
+      expect(leerProductos().find(p => p.codigo === original.codigo).precio).toBe(original.precio + 100);
+    } finally {
+      guardarProducto(original);
+    }
   });
 });

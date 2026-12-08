@@ -1,3 +1,4 @@
+import { GestionRegistros } from '../../components/GestionRegistros';
 import { Link } from 'react-router-dom';
 import React, { useState } from 'react';
 import { api, mensajeError } from '../../utils/api';
@@ -33,12 +34,6 @@ export default function Admin() {
  // Inventario compartido con la tienda (se guarda en localStorage)
   const { productos, categorias } = useInventario();
 
-  const [ordenes, setOrdenes] = useState([
-    { id: 1, nro: '#20261001', cliente: 'Juan Pérez', correo: 'juan.perez@gmail.com', total: 50000, fecha: '2026-09-01', estado: 'Pendiente',detalle: [{ nombre: 'Consulta General', cant: 1, subtotal: 15000 },{ nombre: 'Vacuna antirrábica', cant: 1, subtotal: 12000 },{ nombre: 'Metrobay 250mg', cant: 10, subtotal: 22000 }]},
-    { id: 2, nro: '#20261002', cliente: 'María López', correo: 'maria.lopez@duoc.cl', total: 30000, fecha: '2026-09-02', estado: 'Completada',detalle: [{ nombre: 'Consulta General', cant: 1, subtotal: 15000 },{ nombre: 'Vacuna antirrábica', cant: 1, subtotal: 12000 }]},
-    { id: 3, nro: '#20261003', cliente: 'Carlos García', correo: 'carlos.garcia@profesor.duoc.cl', total: 15000, fecha: '2026-09-03', estado: 'Pendiente',detalle: [{ nombre: 'Consulta General', cant: 1, subtotal: 15000 }]},
-  ]);
-
   const [usuarios, setUsuarios] = useState([
     { id: 1, nombre: 'Juan Pérez', email: 'juan.perez@gmail.com', rol: 'Cliente', compras: ['#20261001'] },
     { id: 2, nombre: 'María López', email: 'maria.lopez@duoc.cl', rol: 'Cliente', compras: ['#20261002'] },
@@ -46,7 +41,7 @@ export default function Admin() {
   ]);
 
   /* estados de control */
-  const [verBoleta, setVerBoleta] = useState(null);
+
   const [mostrarFormProducto, setMostrarFormProducto] = useState(false);
   const [productoEditar, setProductoEditar] = useState(null);
   const [formProducto, setFormProducto] = useState(FORM_PRODUCTO_VACIO);
@@ -73,12 +68,11 @@ export default function Admin() {
         : u));
     } else {
       try {
-        await api('/auth/register-role', {
+        await api(`/auth/register-role?rol=${ROLES_BACKEND[formUsuario.rol]}`, {
           method: 'POST',
           body: {
             email: formUsuario.email,
             password: formUsuario.password,
-            role: ROLES_BACKEND[formUsuario.rol],
           },
         });
       } catch (err) {
@@ -197,6 +191,7 @@ export default function Admin() {
         <div className="admin-sidebar-brand">
           PetCare Admin
         </div>
+        <Link className="btn btn-light m-2" to="/vendedor">Gestión veterinaria</Link>
 
         <div className="p-3 d-flex flex-column justify-content-between flex-grow-1">
           <ul className="nav nav-pills flex-column gap-1 list-unstyled mb-0"> 
@@ -216,7 +211,7 @@ export default function Admin() {
               <button 
                 type="button" 
                 className={`admin-nav-item ${activeTab === 'ordenes' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('ordenes'); setVerBoleta(null); }}
+                onClick={() => setActiveTab('ordenes')}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 Órdenes
@@ -366,69 +361,7 @@ export default function Admin() {
             <h3 className="admin-title mb-1">Órdenes y Boletas</h3>
             <p className="text-muted small mb-4">Revisión de boletas emitidas por clientes</p>
 
-            <div className="admin-table-container mb-4">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>N° Orden</th>
-                    <th>Fecha</th>
-                    <th>Cliente</th>
-                    <th>Total</th>
-                    <th>Estado</th>
-                    <th className="text-center">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ordenes.map((o) => (
-                    <tr key={o.id}>
-                      <td data-label="N° Orden" className="fw-bold text-primary">{o.nro}</td>
-                      <td data-label="Fecha">{o.fecha}</td>
-                      <td data-label="Cliente">
-                        <strong>{o.cliente}</strong><br/>
-                        <span className="text-muted small">{o.correo}</span>
-                      </td>
-                      <td data-label="Total" className="fw-bold">${o.total.toLocaleString('es-CL')}</td>
-                      <td data-label="Estado">
-                        <span className={`badge ${o.estado === 'Completada' ? 'bg-success' : 'bg-warning text-dark'}`}>
-                          {o.estado}
-                        </span>
-                      </td>
-                      <td data-label="Acciones" className="text-center">
-                        <button className="btn btn-sm btn-teal" onClick={() => setVerBoleta(o)}>
-                          Mostrar Boleta
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {verBoleta && (
-              <div className="card p-4 border-0 shadow-sm bg-white">
-                <div className="d-flex justify-content-between align-items-center mb-3">
-                  <h5 className="fw-bold text-dark m-0">Detalle de Boleta: {verBoleta.nro}</h5>
-                  <button className="btn btn-sm btn-close" onClick={() => setVerBoleta(null)}></button>
-                </div>
-                <p className="mb-1"><strong>Cliente:</strong> {verBoleta.cliente} ({verBoleta.correo})</p>
-                <p className="mb-3"><strong>Fecha:</strong> {verBoleta.fecha}</p>
-                <table className="table table-sm border mb-3">
-                  <thead>
-                    <tr><th>Producto</th><th className="text-center">Cant</th><th className="text-end">Subtotal</th></tr>
-                  </thead>
-                  <tbody>
-                    {verBoleta.detalle?.map((d, i) => (
-                      <tr key={i}>
-                        <td>{d.nombre}</td>
-                        <td className="text-center">{d.cant}</td>
-                        <td className="text-end">${d.subtotal.toLocaleString('es-CL')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <h5 className="fw-bold text-end text-success">Total: ${verBoleta.total.toLocaleString('es-CL')}</h5>
-              </div>
-            )}
+            <GestionRegistros recurso="ordenes" rol="admin" />
           </div>
         )}
 

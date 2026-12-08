@@ -20,8 +20,7 @@ function enviar(path, method, body, token) {
     });
 }
 
-async function resultado(res) {
-    if (!res.ok) {
+async function leerError(res) {
         let detalle = '';
         try { detalle = await res.text(); } catch { /* sin cuerpo */ }
         let mensaje = detalle;
@@ -31,9 +30,11 @@ async function resultado(res) {
         } catch { /* no era JSON */ }
         const error = new Error(mensaje || `Error ${res.status}`);
         error.status = res.status;
-        throw error;
-    }
+        return error;
+}
 
+async function resultado(res) {
+    if (!res.ok) throw await leerError(res);
     if (res.status === 204) return null;
     const texto = await res.text();
     return texto ? JSON.parse(texto) : null;
@@ -60,9 +61,10 @@ function esVigente(sesion) {
     return actual?.token === sesion?.token && actual?.refreshToken === sesion?.refreshToken;
 }
 
-function cerrarSesion(sesion) {
+function cerrarSesion(sesion, error) {
     if (esVigente(sesion)) {
         localStorage.removeItem('petcare_session');
+        sessionStorage.setItem('petcare_error_sesion', error.message || 'La sesión ha caducado.');
         window.location.replace('/login');
     }
 }
@@ -78,7 +80,7 @@ async function renovar(sesion) {
         localStorage.setItem('petcare_session', JSON.stringify(nueva));
         return nueva;
     } catch (error) {
-        cerrarSesion(sesion);
+        cerrarSesion(sesion, error);
         throw error;
     }
 }
@@ -95,7 +97,11 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
         const nueva = await renovacion.promesa;
         if (!esVigente(nueva)) return resultado(res);
         res = await enviar(path, method, body, nueva.token);
-        if (res.status === 401) cerrarSesion(nueva);
+        if (res.status === 401) {
+            const error = await leerError(res);
+            cerrarSesion(nueva, error);
+            throw error;
+        }
     }
     return resultado(res);
 }
